@@ -15,7 +15,7 @@ dependencies:
   flutter_reader:
     git:
       url: https://github.com/Thirdval/flutter_reader.git
-      ref: v2.1.0
+      ref: v2.1.1
 ```
 
 Dart `^3.13.0`, Flutter `>=3.47.0` (`.fvmrc` pins 3.47.1). No other
@@ -69,8 +69,10 @@ reader.setItems(messages, hasMoreBefore: hasOlder);
   older pages load around it, for as long as it is on screen. An anchor
   naming an item that is not loaded yet is placed the moment it
   appears, and `onAnchorPlaced` tells you when; an anchor on the newest
-  message means "the end" and lets new messages push in; clear the
-  anchor when the viewer is back at the end.
+  message, near enough to it that the list rests at the end, or in a
+  history shorter than the screen means "the end" and lets new
+  messages push in; clear the anchor when the viewer is back at the
+  end.
 * `onEdgeReached` fires when the loaded edge enters the cache window,
   never at open for a history longer than a screen, and once per page
   until that edge gains items (`prependItems([])` after a failed load
@@ -160,6 +162,9 @@ bottom. The paint area is the viewport less whatever precedes the sliver
 on screen, so a leading spacer that scrolls away does not shift the
 placement, while a pinned header before the list does (the item lands
 below it). A placement is settled over the same frame's layout passes.
+It never moves the list past its origin: when the alignment would need
+that (the item sits within it of the origin), or when the whole list
+fits the viewport, the list rests at the origin instead.
 
 ### `ReaderView<T>`
 
@@ -178,9 +183,12 @@ same content returns even after heights changed.
 The pinned item. Setting a new anchor places it once; the same anchor
 again does nothing; `null` releases it without moving anything. The
 anchor is the list's reference child only while it is on screen (an
-off-screen anchor would move what is being read), never when it is the
-item at the origin (that anchor means "the end"), and it is placed again
-if its item vanishes and returns.
+off-screen anchor would move what is being read), never when its
+placement rested the list at the origin (the item at the origin, one
+within its alignment of it, or any item of a list that fits the
+viewport: that anchor means "the end", so a later height change or a
+new item pushes in rather than moving the list out of its range), and
+it is placed again if its item vanishes and returns.
 
 ### Engine (pure Dart)
 
@@ -215,6 +223,7 @@ pass. Strings and widgets are yours.
 | A jump builds a screenful, lands at the alignment, in both directions, even before the first layout | `test/claims/jump_cost_test.dart` |
 | Older pages, live inserts, edits above the viewport, removals and reorders move nothing on screen; at the end a new item pushes in | `test/claims/keep_position_test.dart` |
 | An anchor holds through ten pages and new messages, is placed when its item lands, releases without a move | `test/claims/anchor_test.dart` |
+| In a list shorter than the viewport an anchor or a jump rests the list at the origin, in range, through a corrected estimate, a growing inset, growing items and a drag, and `onAnchorPlaced` fires; an anchor within its alignment of the end means the end | `test/claims/short_list_test.dart` |
 | Edge loading never fires at open for a long history, fires once per page, honours the guard; `isAtEnd` follows the threshold | `test/claims/lazy_loading_test.dart` |
 | Visibility is the screenful in data order in both directions; a width change reaches the registry and keeps the top item; mutations render without a host rebuild | `test/claims/visibility_and_width_test.dart` |
 | `onAnchorPlaced` fires once; an anchor on the newest message means the end; flags travel with `setItems`; an unknown width is set by the first layout; a move near the end or of the reference child, and deleting the reference child, keep the screen; ten heterogeneous pages land without a shift while scrolled up, anchored or at the top; a keyboard-sized viewport change keeps the end or the reference; PageStorage brings each room back, even after heights changed; semantic indices survive diffs; 5,000 items keep a screenful of widgets alive | `test/claims/adoption_asks_test.dart` |

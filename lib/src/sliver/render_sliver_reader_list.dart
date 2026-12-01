@@ -7,6 +7,7 @@ import '../controller/reader_anchor.dart';
 import '../layout/reader_layout_model.dart';
 
 part 'render_sliver_reader_list_bookkeeping.dart';
+part 'render_sliver_reader_list_placement.dart';
 
 /// Where a layout pass starts: a raw index and its layout offset.
 class const _Seed(final int index, final double offset);
@@ -58,6 +59,10 @@ class RenderSliverReaderList({
   _Placement? _settling;
   int _settlePasses = 0;
 
+  /// A placed anchor not reported yet: a correction may end the pass in
+  /// which it was placed.
+  String? _anchorToReport;
+
   ReaderLayoutModel get model => _model;
   set model(ReaderLayoutModel value) {
     if (identical(value, _model)) return;
@@ -85,6 +90,7 @@ class RenderSliverReaderList({
     if (value == null || value.id != _placedAnchorId) {
       _placedAnchorId = null;
       _anchorMeansEnd = false;
+      _anchorToReport = null;
     }
     markNeedsLayout();
   }
@@ -121,7 +127,6 @@ class RenderSliverReaderList({
 
     _restoreOffsets();
     final placement = _placement() ?? _settling;
-    String? placedAnchor;
     final seed = _chooseSeed(placement, atEnd, cacheStart, cacheEnd, viewport);
     final seedChild = _materializeSeed(seed, childConstraints);
     if (seedChild == null) {
@@ -134,22 +139,7 @@ class RenderSliverReaderList({
     _model.reportExtent(seed.index, seedExtent);
 
     if (placement != null) {
-      _referenceId = _anchorMeansEnd && placement.isAnchor
-          ? null
-          : placement.id;
-      final edge = placement.trailingEdge
-          ? seed.offset + seedExtent
-          : seed.offset;
-      // Alignment: a fraction of the sliver's paint area. A target before
-      // the origin means the viewport's start, spacers included.
-      final remaining = constraints.remainingPaintExtent;
-      final wanted = edge - placement.alignment * remaining;
-      final pixelsNow =
-          constraints.precedingScrollExtent +
-          scrollOffset -
-          (viewport - remaining);
-      final target = wanted < 0 ? scrollOffset - pixelsNow : wanted;
-      final delta = target - scrollOffset;
+      final delta = _placementDelta(placement, seed, seedExtent);
       if (delta.abs() > precisionErrorTolerance &&
           _settlePasses < _maxSettlePasses) {
         _settling = placement;
@@ -159,8 +149,7 @@ class RenderSliverReaderList({
         return;
       }
       _settling = null;
-      _settlePasses = 0;
-      if (placement.isAnchor) placedAnchor = placement.id;
+      if (placement.isAnchor) _anchorToReport = placement.id;
     }
 
     final earliest = _expandBackward(
@@ -169,7 +158,16 @@ class RenderSliverReaderList({
       cacheStart,
       childConstraints,
     );
-    if (earliest == null) return; // a correction was issued
+    if (earliest == null) {
+      // A correction was issued: the children before a placement were
+      // not the estimated height. Place it again against what was
+      // measured, so a list that turns out short rests at the origin.
+      if (placement != null && _settlePasses < _maxSettlePasses) {
+        _settling = placement;
+        _settlePasses++;
+      }
+      return;
+    }
     final forward = _expandForward(seedChild, seed, cacheEnd, childConstraints);
 
     var leadingGarbage = 0;
@@ -217,8 +215,10 @@ class RenderSliverReaderList({
       constraints.remainingPaintExtent,
       trailing: forward.reachedEnd,
       drift: drift,
-      placedAnchor: placedAnchor,
+      placedAnchor: _anchorToReport,
     );
+    _anchorToReport = null;
+    _settlePasses = 0;
     childManager.didFinishLayout();
   }
 

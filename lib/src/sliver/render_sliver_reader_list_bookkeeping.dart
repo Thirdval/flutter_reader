@@ -87,6 +87,7 @@ extension _Bookkeeping on RenderSliverReaderList {
     _anchorMeansEnd = false;
     _settling = null;
     _settlePasses = 0;
+    _anchorToReport = null;
   }
 
   void _reportVisible(
@@ -167,27 +168,6 @@ extension _Bookkeeping on RenderSliverReaderList {
     }
     for (final id in _orderedIds) {
       if (_stickySeedFor(id) case final seed?) return seed;
-    }
-    return null;
-  }
-
-  /// A pending jump, else a newly set anchor, when its item is loaded.
-  /// An anchor whose item vanished is placed again when it returns.
-  _Placement? _placement() {
-    if (_jump case final jump? when jump.serial != _fulfilledJumpSerial) {
-      if (_model.indexOfId(jump.id) != null) {
-        _fulfilledJumpSerial = jump.serial;
-        return _Placement(jump.id, jump.alignment, jump.trailingEdge);
-      }
-    }
-    if (_anchor case final anchor?) {
-      if (_model.indexOfId(anchor.id) == null) {
-        _placedAnchorId = null;
-      } else if (_placedAnchorId != anchor.id) {
-        _placedAnchorId = anchor.id;
-        _anchorMeansEnd = _model.indexOfId(anchor.id) == 0;
-        return _Placement(anchor.id, anchor.alignment, false, isAnchor: true);
-      }
     }
     return null;
   }

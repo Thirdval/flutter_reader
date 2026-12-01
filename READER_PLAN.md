@@ -609,6 +609,16 @@ message means the end") and ten proven scenarios
 off-screen anchor pinning, a replayed jump, a placement short of the
 viewport's origin); PageStorage restore became content-exact.
 
+**v2.1.1 (2026-12-02, Tendvine sweep P:S3-33):** a placement in a list
+shorter than the viewport left the scroll offset out of range: the
+origin correction that follows a mis-estimated row kept the target in
+place and pushed the offset past the range, and the target, pinned,
+absorbed every later height change into it. A placement now rests the
+list at the origin when the list fits or the item sits within its
+alignment of the origin (such an anchor means the end), is placed again
+after an origin correction, and always reports `onAnchorPlaced`
+(`test/claims/short_list_test.dart`).
+
 ---
 
 ## 6. What the owner decides

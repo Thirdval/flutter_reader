@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.1.1
+
+Found by the Tendvine adoption (sweep P:S3-33): a jump into a room
+shorter than the screen left the newest message behind the composer.
+
+### Fixed
+
+* A placement in a list shorter than the viewport moved the list out
+  of its scroll range. When the rows before the target were not their
+  estimated height, the correction that settles the origin kept the
+  target where it was placed and pushed the scroll offset past the
+  range; the target, now the pinned reference, then absorbed every
+  later height change (an inset arriving, reactions growing) into that
+  offset. A placement now never moves the list past its origin: when
+  the whole list fits the viewport, or the item sits within its
+  alignment of the origin, the list rests at the origin, and an anchor
+  placed so means "the end" (it never pins; new items and height
+  changes push in).
+* A placement whose rows before it were corrected is placed again
+  against the measured heights in the same frame.
+* `onAnchorPlaced` was not called when the pass that placed the
+  anchor ended in an origin correction.
+* `test/claims/short_list_test.dart`.
+
 ## 2.1.0
 
 Asked for by the Tendvine adoption, and found by a randomized stress
